@@ -4,6 +4,7 @@ import { useAppStore } from '../lib/store';
 import { CalendarGrid } from '../components/CalendarGrid';
 import { PageHeader } from '../components/PageHeader';
 import { Icon } from '../components/Icon';
+import { CardioSheet } from '../components/CardioSheet';
 import {
   addMonths,
   currentMonth,
@@ -19,8 +20,10 @@ import { sessionStats } from '../lib/plan';
 export function CalendarPage() {
   const navigate = useNavigate();
   const sessions = useAppStore((state) => state.sessions);
+  const cardioSessions = useAppStore((state) => state.cardioSessions);
   const [view, setView] = useState(currentMonth);
   const [direction, setDirection] = useState<'left' | 'right' | null>(null);
+  const [cardioOpen, setCardioOpen] = useState(false);
   const today = todayStr();
 
   const todaySessions = useMemo(
@@ -32,6 +35,10 @@ export function CalendarPage() {
   const completedToday = todaySessions
     .filter((session) => session.status === 'completed')
     .sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0));
+  const todayCardio = useMemo(
+    () => cardioSessions.filter((session) => session.date === today),
+    [cardioSessions, today],
+  );
   const elapsed = useElapsed(activeToday?.startedAt);
   const current = currentMonth();
   const isCurrentMonth = view.year === current.year && view.month === current.month;
@@ -57,7 +64,7 @@ export function CalendarPage() {
       navigate(`/session/${active.id}`);
       return;
     }
-    if (list.length > 0) {
+    if (list.length > 0 || cardioSessions.some((session) => session.date === date)) {
       navigate(`/day/${date}`);
       return;
     }
@@ -69,6 +76,11 @@ export function CalendarPage() {
   };
 
   const completedStats = completedToday[0] ? sessionStats(completedToday[0]) : null;
+  const hasStrengthToday = Boolean(activeToday || plannedToday || completedToday.length);
+  const todayCardioMinutes = todayCardio.reduce(
+    (total, session) => total + session.durationMinutes,
+    0,
+  );
 
   return (
     <div className="page calendar-page">
@@ -100,6 +112,11 @@ export function CalendarPage() {
               '今日计划'
             ) : completedToday[0] ? (
               '今天已完成'
+            ) : todayCardio.length ? (
+              <>
+                <Icon name="activity" size={11} />
+                今日有氧
+              </>
             ) : (
               '今天'
             )}
@@ -111,7 +128,9 @@ export function CalendarPage() {
                 ? plannedToday.planName
                 : completedToday[0]
                   ? completedToday[0].planName
-                  : '还没安排训练'}
+                  : todayCardio.length
+                    ? todayCardio.map((session) => session.type).join(' + ')
+                    : '还没安排训练'}
           </strong>
           <span className="today-strip__meta">
             {activeToday
@@ -120,7 +139,9 @@ export function CalendarPage() {
                 ? `${plannedToday.exercises.length} 个动作`
                 : completedStats
                   ? `用时 ${formatDurationShort(completedStats.durationMs)}`
-                  : '选一个方案开始'}
+                  : todayCardio.length
+                    ? `${todayCardioMinutes} 分钟`
+                    : '选一个方案开始'}
           </span>
         </div>
         {activeToday ? (
@@ -147,6 +168,14 @@ export function CalendarPage() {
           >
             看记录
           </button>
+        ) : todayCardio.length ? (
+          <button
+            className="btn btn--soft btn--small"
+            type="button"
+            onClick={() => navigate(`/day/${today}`)}
+          >
+            看有氧
+          </button>
         ) : (
           <button
             className="btn btn--primary btn--small"
@@ -157,6 +186,34 @@ export function CalendarPage() {
           </button>
         )}
       </section>
+
+      {hasStrengthToday && todayCardio.length > 0 && (
+        <button className="today-cardio" type="button" onClick={() => navigate(`/day/${today}`)}>
+          <span className="today-cardio__icon">
+            <Icon name="activity" size={17} />
+          </span>
+          <span className="today-cardio__text">
+            <strong>有氧 · {todayCardio.map((session) => session.type).join(' + ')}</strong>
+            <small>{todayCardioMinutes} 分钟 · 与力量训练分开记录</small>
+          </span>
+          <Icon name="chevronRight" size={17} />
+        </button>
+      )}
+
+      {todayCardio.length === 0 && (
+        <button className="cardio-quick" type="button" onClick={() => setCardioOpen(true)}>
+          <span className="cardio-quick__icon">
+            <Icon name="activity" size={18} />
+          </span>
+          <span className="cardio-quick__text">
+            <strong>记录今日有氧</strong>
+            <small>跑步、快走等，直接加入日历</small>
+          </span>
+          <span className="cardio-quick__plus">
+            <Icon name="plus" size={16} />
+          </span>
+        </button>
+      )}
 
       <section className="calendar-shell">
         <div className="month-nav">
@@ -190,6 +247,7 @@ export function CalendarPage() {
           year={view.year}
           month={view.month}
           sessions={sessions}
+          cardioSessions={cardioSessions}
           onPick={handlePick}
           animation={direction}
         />
@@ -209,6 +267,11 @@ export function CalendarPage() {
         </div>
       </section>
 
+      <CardioSheet
+        open={cardioOpen}
+        date={today}
+        onClose={() => setCardioOpen(false)}
+      />
     </div>
   );
 }

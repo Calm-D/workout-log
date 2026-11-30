@@ -27,11 +27,14 @@ export function WorkoutPage() {
   const finishSession = useAppStore((state) => state.finishSession);
   const deleteSession = useAppStore((state) => state.deleteSession);
   const addExerciseToSession = useAppStore((state) => state.addExerciseToSession);
+  const swapSessionExercises = useAppStore((state) => state.swapSessionExercises);
   const elapsed = useElapsed(session?.startedAt);
   const [finishOpen, setFinishOpen] = useState(false);
   const [finishNote, setFinishNote] = useState('');
   const [discardOpen, setDiscardOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [reorderMode, setReorderMode] = useState(false);
+  const [selectedExerciseId, setSelectedExerciseId] = useState<string | null>(null);
 
   if (!session) {
     return (
@@ -144,8 +147,29 @@ export function WorkoutPage() {
 
       <div className="section-heading">
         <h2>训练动作</h2>
-        <span>可自由选择顺序</span>
+        {exercises.length > 1 ? (
+          <button
+            className={`text-button ${reorderMode ? 'text-button--accent' : ''}`}
+            type="button"
+            onClick={() => {
+              setReorderMode((value) => !value);
+              setSelectedExerciseId(null);
+            }}
+          >
+            {reorderMode ? '完成' : '调整顺序'}
+          </button>
+        ) : (
+          <span>可自由选择顺序</span>
+        )}
       </div>
+
+      {reorderMode && (
+        <div className="reorder-hint">
+          <Icon name="list" size={14} />
+          <span>{selectedExerciseId ? '再点一张卡片交换位置' : '点一张卡片，再点另一张交换'}</span>
+          <small>仅本次训练</small>
+        </div>
+      )}
 
       <div className="workout-todos">
         {exercises.map((exercise, index) => {
@@ -154,12 +178,30 @@ export function WorkoutPage() {
           const percent = exercise.sets.length
             ? Math.round((handled / exercise.sets.length) * 100)
             : 0;
+          const selected = selectedExerciseId === exercise.id;
           return (
             <button
               key={exercise.id}
-              className={`workout-todo workout-todo--${status}`}
+              className={`workout-todo workout-todo--${status} ${
+                reorderMode ? 'is-reorder' : ''
+              } ${selected ? 'is-selected' : ''}`}
               type="button"
-              onClick={() => navigate(`/session/${session.id}/${exercise.id}`)}
+              onClick={() => {
+                if (!reorderMode) {
+                  navigate(`/session/${session.id}/${exercise.id}`);
+                  return;
+                }
+                if (selected) {
+                  setSelectedExerciseId(null);
+                  return;
+                }
+                if (selectedExerciseId) {
+                  swapSessionExercises(session.id, selectedExerciseId, exercise.id);
+                  setSelectedExerciseId(null);
+                  return;
+                }
+                setSelectedExerciseId(exercise.id);
+              }}
             >
               <span className="todo-check">
                 {status === 'completed' ? (
@@ -187,7 +229,13 @@ export function WorkoutPage() {
                   </span>
                 </span>
               </span>
-              <Icon name="chevronRight" size={18} className="todo-chevron" />
+              {reorderMode ? (
+                <span className="todo-reorder-handle">
+                  <Icon name={selected ? 'check' : 'list'} size={17} />
+                </span>
+              ) : (
+                <Icon name="chevronRight" size={18} className="todo-chevron" />
+              )}
             </button>
           );
         })}

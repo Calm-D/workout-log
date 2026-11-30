@@ -4,6 +4,7 @@ import { useAppStore } from '../lib/store';
 import {
   EXERCISE_CATEGORIES,
   allExercises,
+  isUnilateralExerciseName,
   searchExercises,
 } from '../lib/exercises';
 import { Sheet } from './Sheet';
@@ -58,7 +59,10 @@ export function ExercisePickerSheet({ open, onClose, onSelect }: ExercisePickerS
   }, [filtered]);
 
   const select = (exercise: ExerciseDef) => {
-    onSelect(exercise);
+    onSelect({
+      ...exercise,
+      unilateral: exercise.unilateral || isUnilateralExerciseName(exercise.name),
+    });
     onClose();
   };
 
@@ -111,6 +115,9 @@ export function ExercisePickerSheet({ open, onClose, onSelect }: ExercisePickerS
               ))}
             </div>
           </div>
+          <p className="form-hint">
+            名称包含「单手、单臂、单腿、单侧、单边」时，会自动标记为单侧动作。
+          </p>
           <div className="button-row">
             <button className="btn btn--ghost" type="button" onClick={() => setCustomOpen(false)}>
               返回
@@ -169,6 +176,9 @@ export function ExercisePickerSheet({ open, onClose, onSelect }: ExercisePickerS
                     <span className="exercise-row__main">
                       <span className="exercise-row__name">{exercise.name}</span>
                       <span className="tag">{exercise.custom ? `${exercise.category} · 自建` : exercise.category}</span>
+                      {(exercise.unilateral || isUnilateralExerciseName(exercise.name)) && (
+                        <span className="tag tag--accent">单侧</span>
+                      )}
                     </span>
                     <Icon name="plus" size={18} />
                   </button>

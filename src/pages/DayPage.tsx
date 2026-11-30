@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import type { WorkoutSession } from '../types';
+import type { CardioSession, WorkoutSession } from '../types';
 import { useAppStore } from '../lib/store';
 import { PageHeader } from '../components/PageHeader';
 import { Icon } from '../components/Icon';
 import { EmptyState } from '../components/EmptyState';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { CardioSheet } from '../components/CardioSheet';
+import { CardioCard } from '../components/CardioCard';
 import {
   dateLabel,
   formatDurationShort,
@@ -40,7 +42,10 @@ function RecordExerciseRow({ session }: { session: WorkoutSession }) {
               onClick={() => setExpandedId(expanded ? null : exercise.id)}
             >
               <div className="record-exercise__content">
-                <span className="record-exercise__name">{exercise.name}</span>
+                <span className="record-exercise__name">
+                  {exercise.name}
+                  {summary.unilateral && <span className="tag tag--accent">单侧</span>}
+                </span>
                 <span className="record-exercise__line">
                   {summary.mixedWeight ? (
                     summary.segments.map((segment, index) => (
@@ -51,7 +56,11 @@ function RecordExerciseRow({ session }: { session: WorkoutSession }) {
                         }`}
                       >
                         {segment.weightLabel}×{segment.repsLabel}
-                        {index < summary.segments.length - 1 ? ' / ' : ''}
+                        {index < summary.segments.length - 1
+                          ? summary.unilateral
+                            ? '、'
+                            : ' / '
+                          : ''}
                       </span>
                     ))
                   ) : (
@@ -70,7 +79,11 @@ function RecordExerciseRow({ session }: { session: WorkoutSession }) {
                             }`}
                           >
                             {segment.repsLabel}
-                            {index < summary.segments.length - 1 ? '/' : ''}
+                            {index < summary.segments.length - 1
+                              ? summary.unilateral
+                                ? '、'
+                                : '/'
+                              : ''}
                           </span>
                         ))}
                       </span>
@@ -93,11 +106,19 @@ function RecordExerciseRow({ session }: { session: WorkoutSession }) {
                     <span className="record-set-value">
                       {set.status === 'skipped'
                         ? '—'
-                        : `${formatWeight(
-                            set.actualWeightKg === undefined
-                              ? set.targetWeightKg
-                              : set.actualWeightKg,
-                          )} × ${set.actualReps ?? set.targetReps}次`}
+                        : exercise.unilateral
+                          ? `${formatWeight(
+                              set.actualWeightKg === undefined
+                                ? set.targetWeightKg
+                                : set.actualWeightKg,
+                            )} × 左${set.leftReps ?? set.actualReps ?? set.targetReps}/右${
+                              set.rightReps ?? set.actualReps ?? set.targetReps
+                            }次`
+                          : `${formatWeight(
+                              set.actualWeightKg === undefined
+                                ? set.targetWeightKg
+                                : set.actualWeightKg,
+                            )} × ${set.actualReps ?? set.targetReps}次`}
                     </span>
                     <span className={`set-status set-status--${set.status}`}>
                       {setStatusLabel(set.status)}
@@ -172,6 +193,9 @@ function SessionRecordCard({ session, onRepeat, onSavePlan, onDelete }: RecordCa
           <span className="rep-segment is-partial">*</span> 表示该组未完成，点动作可查看实际次数和备注
         </p>
       )}
+      {session.exercises.some((exercise) => exercise.unilateral) && (
+        <p className="record-legend">单侧动作每组显示为「左次数/右次数」，两侧都完成才算完成该组。</p>
+      )}
 
       {session.note && (
         <div className="record-note">
@@ -211,10 +235,16 @@ export function DayPage() {
   const { date = todayStr() } = useParams();
   const sessions = useAppStore((state) => state.sessions);
   const plans = useAppStore((state) => state.plans);
+  const cardioSessions = useAppStore((state) => state.cardioSessions);
   const savePlan = useAppStore((state) => state.savePlan);
   const deleteSession = useAppStore((state) => state.deleteSession);
+  const deleteCardioSession = useAppStore((state) => state.deleteCardioSession);
+  const toggleCardioSession = useAppStore((state) => state.toggleCardioSession);
   const showToast = useAppStore((state) => state.showToast);
   const [deleteTarget, setDeleteTarget] = useState<WorkoutSession | null>(null);
+  const [deleteCardioTarget, setDeleteCardioTarget] = useState<CardioSession | null>(null);
+  const [cardioOpen, setCardioOpen] = useState(false);
+  const [editingCardio, setEditingCardio] = useState<CardioSession | null>(null);
 
   const daySessions = useMemo(
     () =>
@@ -231,7 +261,22 @@ export function DayPage() {
   const active = daySessions.find((session) => session.status === 'active');
   const planned = daySessions.find((session) => session.status === 'planned');
   const completed = daySessions.filter((session) => session.status === 'completed');
+  const dayCardio = useMemo(
+    () =>
+      cardioSessions
+        .filter((session) => session.date === date)
+        .sort((a, b) => {
+          const rank = { planned: 0, completed: 1 } as const;
+          return rank[a.status] - rank[b.status] || b.createdAt - a.createdAt;
+        }),
+    [cardioSessions, date],
+  );
   const elapsed = useElapsed(active?.startedAt);
+
+  const openCardio = (session?: CardioSession) => {
+    setEditingCardio(session ?? null);
+    setCardioOpen(true);
+  };
 
   const repeatSession = (session: WorkoutSession) => {
     const running = sessions.find((item) => item.status === 'active');
@@ -255,12 +300,14 @@ export function DayPage() {
   };
 
   const headerSubtitle = active
-    ? '训练正在后台计时'
+    ? '训练正在进行中'
     : planned
-      ? '这一天已有安排'
+      ? '这一天已安排训练'
       : completed.length
         ? `${completed.length} 条训练记录`
-        : '还没有训练记录';
+        : dayCardio.length
+          ? `${dayCardio.length} 条有氧安排`
+          : '还没有训练记录';
 
   return (
     <div className="page day-page">
@@ -378,6 +425,35 @@ export function DayPage() {
         </article>
       )}
 
+      {(dayCardio.length > 0 || active || planned || completed.length > 0) && (
+        <section className="cardio-section">
+          <div className="section-heading">
+            <h2>有氧</h2>
+            <button className="text-button text-button--accent" type="button" onClick={() => openCardio()}>
+              + 添加
+            </button>
+          </div>
+          {dayCardio.length > 0 ? (
+            <div className="cardio-list">
+              {dayCardio.map((session) => (
+                <CardioCard
+                  key={session.id}
+                  session={session}
+                  onEdit={openCardio}
+                  onDelete={setDeleteCardioTarget}
+                  onToggle={(item) => toggleCardioSession(item.id)}
+                />
+              ))}
+            </div>
+          ) : (
+            <button className="cardio-add" type="button" onClick={() => openCardio()}>
+              <Icon name="activity" size={18} />
+              添加跑步、快走等有氧
+            </button>
+          )}
+        </section>
+      )}
+
       {completed.map((session) => (
         <SessionRecordCard
           key={session.id}
@@ -388,32 +464,65 @@ export function DayPage() {
         />
       ))}
 
-      {!active && !planned && !completed.length && (
+      {!active && !planned && !completed.length && !dayCardio.length && (
         <EmptyState
           icon={isPast(date) ? 'calendar' : 'dumbbell'}
-          title={isPast(date) ? '这天没有训练记录' : '这天还没有安排'}
+          title={isPast(date) ? '这天没有训练记录' : '今天还没有安排'}
           description={
             isPast(date)
-              ? '可以回到日历看看其他训练日。'
-              : '选一个训练方案，确认重量和次数后开始。'
+              ? '可以回到日历，看看其他训练日。'
+              : '选一个训练方案，确认动作和目标后开始；也可以单独记录有氧。'
           }
           action={
             isPast(date) ? (
-              <button className="btn btn--soft" type="button" onClick={() => navigate('/')}>
-                返回日历
-              </button>
+              <div className="button-column">
+                <button className="btn btn--soft" type="button" onClick={() => navigate('/')}>
+                  回到日历
+                </button>
+                <button className="btn btn--ghost" type="button" onClick={() => openCardio()}>
+                  补记有氧
+                </button>
+              </div>
             ) : (
-              <button
-                className="btn btn--primary"
-                type="button"
-                onClick={() => navigate(`/pick/${date}`)}
-              >
-                选择训练方案
-              </button>
+              <div className="button-column">
+                <button
+                  className="btn btn--primary"
+                  type="button"
+                  onClick={() => navigate(`/pick/${date}`)}
+                >
+                  选择训练方案
+                </button>
+                <button className="btn btn--ghost" type="button" onClick={() => openCardio()}>
+                  添加有氧
+                </button>
+              </div>
             )
           }
         />
       )}
+
+      <CardioSheet
+        open={cardioOpen}
+        date={date}
+        initial={editingCardio}
+        onClose={() => {
+          setCardioOpen(false);
+          setEditingCardio(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteCardioTarget)}
+        title="删除这条有氧记录？"
+        message="删除后不可恢复，训练日历里的有氧标记也会移除。"
+        confirmLabel="删除"
+        danger
+        onConfirm={() => {
+          if (deleteCardioTarget) deleteCardioSession(deleteCardioTarget.id);
+          setDeleteCardioTarget(null);
+        }}
+        onCancel={() => setDeleteCardioTarget(null)}
+      />
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

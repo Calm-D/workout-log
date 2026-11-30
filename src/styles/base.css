@@ -8,11 +8,15 @@ body,
   height: 100%;
 }
 
+html {
+  background: var(--bg);
+}
+
 body {
   margin: 0;
   font-family: var(--font);
   background:
-    radial-gradient(1100px 720px at 12% -10%, rgba(200, 244, 92, 0.055), transparent 55%),
+    radial-gradient(1100px 720px at 12% -10%, rgba(var(--accent-rgb), 0.055), transparent 55%),
     radial-gradient(900px 640px at 100% 108%, rgba(122, 167, 255, 0.045), transparent 55%),
     var(--bg);
   color: var(--text);
@@ -51,13 +55,13 @@ button:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: 2px solid rgba(200, 244, 92, 0.55);
+  outline: 2px solid rgba(var(--accent-rgb), 0.55);
   outline-offset: 2px;
 }
 
 a:focus-visible {
   border-radius: 12px;
-  outline: 2px solid rgba(200, 244, 92, 0.45);
+  outline: 2px solid rgba(var(--accent-rgb), 0.45);
   outline-offset: 2px;
 }
 
@@ -148,9 +152,9 @@ a:focus-visible {
   padding: 12px 18px 8px;
   background: linear-gradient(
     180deg,
-    rgba(14, 17, 22, 0.98) 0%,
-    rgba(14, 17, 22, 0.9) 68%,
-    rgba(14, 17, 22, 0) 100%
+    var(--header-fade-1) 0%,
+    var(--header-fade-2) 68%,
+    var(--header-fade-3) 100%
   );
   backdrop-filter: blur(16px);
 }
@@ -318,11 +322,11 @@ a:focus-visible {
 .btn--primary {
   background: var(--accent);
   color: var(--accent-ink);
-  box-shadow: 0 8px 24px rgba(200, 244, 92, 0.16);
+  box-shadow: 0 8px 24px rgba(var(--accent-rgb), 0.16);
 }
 
 .btn--primary:hover {
-  background: #d5ff72;
+  background: var(--accent-hover);
 }
 
 .btn--ghost {
@@ -426,8 +430,8 @@ a:focus-visible {
 .field textarea:focus,
 .field select:focus,
 .search-field input:focus {
-  border-color: rgba(200, 244, 92, 0.5);
-  box-shadow: 0 0 0 3px rgba(200, 244, 92, 0.07);
+  border-color: rgba(var(--accent-rgb), 0.5);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.07);
 }
 
 .field select {
@@ -470,8 +474,8 @@ a:focus-visible {
 }
 
 .input-with-suffix:focus-within {
-  border-color: rgba(200, 244, 92, 0.5);
-  box-shadow: 0 0 0 3px rgba(200, 244, 92, 0.07);
+  border-color: rgba(var(--accent-rgb), 0.5);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.07);
 }
 
 .input-with-suffix input {
@@ -514,7 +518,7 @@ a:focus-visible {
 }
 
 .mini-input:focus-within {
-  border-color: rgba(200, 244, 92, 0.5);
+  border-color: rgba(var(--accent-rgb), 0.5);
 }
 
 .mini-input input {
@@ -571,6 +575,11 @@ a:focus-visible {
   display: none;
 }
 
+.chip-row--wrap {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+
 .chip {
   flex-shrink: 0;
   min-height: 32px;
@@ -617,6 +626,11 @@ a:focus-visible {
   white-space: nowrap;
 }
 
+.tag--accent {
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent);
+}
+
 .status-pill {
   display: inline-flex;
   align-items: center;
@@ -647,14 +661,14 @@ a:focus-visible {
 
 .status-pill--live,
 .status-pill--active {
-  border-color: rgba(200, 244, 92, 0.28);
-  background: rgba(200, 244, 92, 0.12);
+  border-color: rgba(var(--accent-rgb), 0.28);
+  background: rgba(var(--accent-rgb), 0.12);
   color: var(--accent);
 }
 
 .status-pill--inProgress {
-  border-color: rgba(200, 244, 92, 0.22);
-  background: rgba(200, 244, 92, 0.08);
+  border-color: rgba(var(--accent-rgb), 0.22);
+  background: rgba(var(--accent-rgb), 0.08);
   color: var(--accent);
 }
 
@@ -774,8 +788,8 @@ a:focus-visible {
 }
 
 .notice--soft {
-  border-color: rgba(200, 244, 92, 0.16);
-  background: rgba(200, 244, 92, 0.05);
+  border-color: rgba(var(--accent-rgb), 0.16);
+  background: rgba(var(--accent-rgb), 0.05);
 }
 
 .notice--soft svg {
@@ -828,7 +842,7 @@ a:focus-visible {
   flex-shrink: 0;
   align-items: stretch;
   padding: 6px 10px calc(6px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
-  background: rgba(11, 14, 19, 0.95);
+  background: var(--tab-bg);
   border-top: 1px solid var(--line);
   backdrop-filter: blur(18px);
 }
@@ -863,7 +877,7 @@ a:focus-visible {
 }
 
 .tab-item.is-active .tab-icon {
-  background: rgba(200, 244, 92, 0.1);
+  background: rgba(var(--accent-rgb), 0.1);
   transform: translateY(-1px);
 }
 
@@ -890,19 +904,19 @@ a:focus-visible {
 
 .rest-bar {
   padding: 14px 16px 12px;
-  border: 1px solid rgba(200, 244, 92, 0.32);
+  border: 1px solid rgba(var(--accent-rgb), 0.32);
   border-radius: 20px;
-  background: linear-gradient(180deg, rgba(31, 37, 47, 0.98), rgba(18, 23, 30, 0.98));
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+  background: linear-gradient(180deg, var(--rest-top), var(--rest-bottom));
+  box-shadow: var(--bar-shadow);
   backdrop-filter: blur(18px);
   animation: slideUpBar 0.26s var(--ease);
 }
 
 .rest-bar.is-ended {
-  border-color: rgba(200, 244, 92, 0.6);
+  border-color: rgba(var(--accent-rgb), 0.6);
   box-shadow:
-    0 0 0 1px rgba(200, 244, 92, 0.14),
-    0 16px 48px rgba(0, 0, 0, 0.6);
+    0 0 0 1px rgba(var(--accent-rgb), 0.14),
+    var(--bar-shadow);
 }
 
 .rest-bar__head {
@@ -926,7 +940,7 @@ a:focus-visible {
   width: 42px;
   height: 42px;
   border-radius: 13px;
-  background: rgba(200, 244, 92, 0.12);
+  background: rgba(var(--accent-rgb), 0.12);
   color: var(--accent);
 }
 
@@ -1036,7 +1050,7 @@ a:focus-visible {
   color: var(--accent-ink);
   font-size: 12px;
   font-weight: 650;
-  box-shadow: 0 10px 30px rgba(200, 244, 92, 0.16);
+  box-shadow: 0 10px 30px rgba(var(--accent-rgb), 0.16);
   animation: slideUpBar 0.26s var(--ease);
 }
 
@@ -1089,7 +1103,7 @@ a:focus-visible {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(4, 6, 9, 0.6);
+  background: var(--overlay);
   backdrop-filter: blur(4px);
   animation: fadeIn 0.18s ease;
 }
@@ -1108,7 +1122,7 @@ a:focus-visible {
   border-bottom: none;
   border-radius: 26px 26px 0 0;
   background: var(--bg-soft);
-  box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--sheet-shadow);
   animation: sheetUp 0.24s var(--ease);
 }
 
@@ -1241,9 +1255,9 @@ a:focus-visible {
   gap: 6px;
   width: 100%;
   min-height: 44px;
-  border: 1px dashed rgba(200, 244, 92, 0.3);
+  border: 1px dashed rgba(var(--accent-rgb), 0.3);
   border-radius: 12px;
-  background: rgba(200, 244, 92, 0.035);
+  background: rgba(var(--accent-rgb), 0.035);
   color: var(--accent);
   font-size: 12px;
   font-weight: 500;
@@ -1414,11 +1428,11 @@ a:focus-visible {
   0%,
   100% {
     opacity: 1;
-    box-shadow: 0 0 0 0 rgba(200, 244, 92, 0.25);
+    box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.25);
   }
   50% {
     opacity: 0.65;
-    box-shadow: 0 0 0 4px rgba(200, 244, 92, 0);
+    box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0);
   }
 }
 

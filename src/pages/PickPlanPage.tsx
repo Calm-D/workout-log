@@ -62,7 +62,7 @@ export function PickPlanPage() {
         <div className="notice">
           <Icon name="alert" size={16} />
           <p>
-            这一天已经安排了「{planned.planName}」。选择新方案并保存后，会替换原计划。
+            这一天已经安排了「{planned.planName}」；选择新方案后，会替换原计划。
           </p>
         </div>
       )}
@@ -86,7 +86,7 @@ export function PickPlanPage() {
                 type="button"
                 onClick={loadSampleData}
               >
-                载入示例计划看看
+                载入示例计划
               </button>
             </div>
           }

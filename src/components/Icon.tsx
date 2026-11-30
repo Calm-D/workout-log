@@ -34,7 +34,8 @@ export type IconName =
   | 'skip'
   | 'search'
   | 'list'
-  | 'sparkles';
+  | 'sparkles'
+  | 'mail';
 
 const ICONS: Record<IconName, ReactNode> = {
   calendar: (
@@ -197,6 +198,12 @@ const ICONS: Record<IconName, ReactNode> = {
     <>
       <path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3z" />
       <path d="M19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7L19 16z" />
+    </>
+  ),
+  mail: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="3" />
+      <path d="M4 7l8 6 8-6" />
     </>
   ),
 };

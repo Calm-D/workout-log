@@ -1,5 +1,5 @@
 import type { BodyMetric, WorkoutPlan, WorkoutSession } from '../types';
-import { sessionStats } from './plan';
+import { sessionStats, setTotalReps } from './plan';
 
 export type TrendMetric = 'maxWeight' | 'volume' | 'reps';
 
@@ -24,7 +24,7 @@ export function exerciseTrend(
       for (const set of exercise.sets) {
         if (set.status !== 'done' && set.status !== 'partial') continue;
         const weight = set.actualWeightKg === undefined ? set.targetWeightKg : set.actualWeightKg;
-        const reps = set.actualReps ?? set.targetReps;
+        const reps = setTotalReps(set, exercise.unilateral);
         let value: number | null = null;
         if (metric === 'maxWeight') {
           value = weight === null ? null : weight;

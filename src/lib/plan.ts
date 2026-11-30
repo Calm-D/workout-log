@@ -16,6 +16,7 @@ export function planToSessionExercises(plan: WorkoutPlan): SessionExercise[] {
     id: uid('ex'),
     name: exercise.name,
     category: exercise.category,
+    unilateral: exercise.unilateral,
     order: index,
     note: exercise.note,
     sets: exercise.sets.map((set) => ({
@@ -57,10 +58,16 @@ export function toPlanFromSession(session: WorkoutSession, name: string): Workou
       id: uid('pex'),
       name: exercise.name,
       category: exercise.category,
+      unilateral: exercise.unilateral,
       note: exercise.note,
       sets: exercise.sets.map((set) => ({
         weightKg: set.actualWeightKg ?? set.targetWeightKg,
-        reps: set.actualReps ?? set.targetReps,
+        reps: exercise.unilateral
+          ? Math.max(
+              set.leftReps ?? set.actualReps ?? set.targetReps,
+              set.rightReps ?? set.actualReps ?? set.targetReps,
+            )
+          : set.actualReps ?? set.targetReps,
         restSeconds: set.restSeconds,
       })),
     })),
@@ -93,10 +100,35 @@ export function effectiveReps(set: SessionSet): number {
   return set.targetReps;
 }
 
+export function setTotalReps(set: SessionSet, unilateral?: boolean): number {
+  if (set.status !== 'done' && set.status !== 'partial') return 0;
+  if (!unilateral) return set.actualReps ?? set.targetReps;
+  const left = set.leftReps ?? set.actualReps ?? set.targetReps;
+  const right = set.rightReps ?? set.actualReps ?? set.targetReps;
+  return left + right;
+}
+
+export function setSideReps(
+  set: SessionSet,
+  unilateral?: boolean,
+): { left: number; right: number } {
+  if (!unilateral) {
+    return {
+      left: effectiveReps(set),
+      right: effectiveReps(set),
+    };
+  }
+  return {
+    left: set.leftReps ?? set.actualReps ?? set.targetReps,
+    right: set.rightReps ?? set.actualReps ?? set.targetReps,
+  };
+}
+
 export interface ExerciseSummary {
   weightLabel: string;
   repsLabel: string;
   mixedWeight: boolean;
+  unilateral: boolean;
   segments: Array<{
     weightLabel: string;
     repsLabel: string;
@@ -106,34 +138,43 @@ export interface ExerciseSummary {
 }
 
 export function exerciseSummary(exercise: SessionExercise): ExerciseSummary {
+  const unilateral = Boolean(exercise.unilateral);
   const segments = exercise.sets.map((set) => {
     const weight = effectiveWeight(set);
-    const reps = effectiveReps(set);
+    const sideReps = setSideReps(set, unilateral);
+    const repsLabel =
+      set.status === 'skipped'
+        ? '—'
+        : unilateral
+          ? `${sideReps.left}/${sideReps.right}${set.status === 'partial' ? '*' : ''}`
+          : `${sideReps.left}${set.status === 'partial' ? '*' : ''}`;
     return {
       weightLabel: formatWeight(weight),
-      repsLabel:
-        set.status === 'skipped'
-          ? '—'
-          : `${reps}${set.status === 'partial' ? '*' : ''}`,
+      repsLabel,
       partial: set.status === 'partial',
       skipped: set.status === 'skipped',
     };
   });
 
+  const separator = unilateral ? '、' : '/';
   const weightLabels = [...new Set(segments.map((item) => item.weightLabel))];
   if (weightLabels.length === 1) {
     return {
       weightLabel: weightLabels[0],
-      repsLabel: segments.map((item) => item.repsLabel).join('/'),
+      repsLabel: segments.map((item) => item.repsLabel).join(separator),
       mixedWeight: false,
+      unilateral,
       segments,
     };
   }
 
   return {
     weightLabel: '重量不一',
-    repsLabel: segments.map((item) => `${item.weightLabel}×${item.repsLabel}`).join(' / '),
+    repsLabel: segments
+      .map((item) => `${item.weightLabel}×${item.repsLabel}`)
+      .join(unilateral ? '、' : ' / '),
     mixedWeight: true,
+    unilateral,
     segments,
   };
 }
@@ -143,7 +184,9 @@ export function exerciseTargetSummary(exercise: SessionExercise): string {
   const reps = [...new Set(exercise.sets.map((set) => set.targetReps))];
   const weightLabel = weights.length === 1 ? weights[0] : weights.join('/');
   const repsLabel = reps.length === 1 ? `${reps[0]}次` : `${reps.join('/')}次`;
-  return `${exercise.sets.length}组 · ${weightLabel} × ${repsLabel}`;
+  return `${exercise.sets.length}组 · ${weightLabel} × ${repsLabel}${
+    exercise.unilateral ? '（每侧）' : ''
+  }`;
 }
 
 export function nextActionLabel(
@@ -159,7 +202,9 @@ export function nextActionLabel(
     .find((item) => item.status === 'pending');
   if (nextSet) {
     const index = exercise.sets.findIndex((item) => item.id === nextSet.id);
-    return `${exercise.name} 第${index + 1}组 · ${formatWeight(nextSet.targetWeightKg)} × ${nextSet.targetReps}次`;
+    return `${exercise.name} 第${index + 1}组 · ${formatWeight(nextSet.targetWeightKg)} × ${
+      nextSet.targetReps
+    }次${exercise.unilateral ? '（每侧）' : ''}`;
   }
   const ordered = [...session.exercises].sort((a, b) => a.order - b.order);
   const currentOrder = exercise.order;
@@ -171,7 +216,9 @@ export function nextActionLabel(
       item.id !== exercise.id && item.sets.some((set) => set.status === 'pending'),
   );
   const nextExercise = after ?? anyOther;
-  if (nextExercise) return `下一动作：${nextExercise.name}`;
+  if (nextExercise) {
+    return `下一动作：${nextExercise.name}${nextExercise.unilateral ? '（每侧）' : ''}`;
+  }
   return '所有动作已完成，记得结束训练';
 }
 
@@ -194,10 +241,13 @@ export function sessionStats(session: WorkoutSession): SessionStats {
   const sets = session.exercises.flatMap((exercise) => exercise.sets);
   let totalVolume = 0;
   let totalReps = 0;
-  for (const set of sets) {
-    if (set.status === 'done' || set.status === 'partial') {
-      totalReps += set.actualReps ?? set.targetReps;
-      totalVolume += (set.actualWeightKg ?? 0) * (set.actualReps ?? set.targetReps);
+  for (const exercise of session.exercises) {
+    for (const set of exercise.sets) {
+      if (set.status === 'done' || set.status === 'partial') {
+        const reps = setTotalReps(set, exercise.unilateral);
+        totalReps += reps;
+        totalVolume += (set.actualWeightKg ?? 0) * reps;
+      }
     }
   }
   return {

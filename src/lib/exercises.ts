@@ -15,7 +15,7 @@ export const BUILTIN_EXERCISES: ExerciseDef[] = [
   { id: 'pull-up', name: '引体向上', category: '背' },
   { id: 'lat-pulldown', name: '高位下拉', category: '背' },
   { id: 'barbell-row', name: '杠铃划船', category: '背' },
-  { id: 'one-arm-row', name: '哑铃单臂划船', category: '背' },
+  { id: 'one-arm-row', name: '哑铃单臂划船', category: '背', unilateral: true },
   { id: 'seated-row', name: '坐姿绳索划船', category: '背' },
   { id: 'straight-arm-pulldown', name: '直臂下压', category: '背' },
   { id: 'deadlift', name: '硬拉', category: '背' },
@@ -26,7 +26,7 @@ export const BUILTIN_EXERCISES: ExerciseDef[] = [
   { id: 'leg-extension', name: '腿屈伸', category: '腿' },
   { id: 'leg-curl', name: '腿弯举', category: '腿' },
   { id: 'romanian-deadlift', name: '罗马尼亚硬拉', category: '腿' },
-  { id: 'bulgarian-split-squat', name: '保加利亚分腿蹲', category: '腿' },
+  { id: 'bulgarian-split-squat', name: '保加利亚分腿蹲', category: '腿', unilateral: true },
   { id: 'calf-raise', name: '提踵', category: '腿' },
 
   { id: 'shoulder-press', name: '肩推', category: '肩' },
@@ -49,6 +49,12 @@ export const BUILTIN_EXERCISES: ExerciseDef[] = [
   { id: 'russian-twist', name: '俄罗斯转体', category: '核心' },
   { id: 'ab-wheel', name: '健腹轮', category: '核心' },
 ];
+
+export const UNILATERAL_NAME_KEYWORDS = ['单手', '单臂', '单腿', '单侧', '单边'];
+
+export function isUnilateralExerciseName(name: string): boolean {
+  return UNILATERAL_NAME_KEYWORDS.some((keyword) => name.includes(keyword));
+}
 
 export function allExercises(customExercises: ExerciseDef[]): ExerciseDef[] {
   const names = new Set(BUILTIN_EXERCISES.map((item) => item.name));

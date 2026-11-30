@@ -16,6 +16,7 @@
         <item name="android:statusBarColor">#0e1116</item>
         <item name="android:navigationBarColor">#0e1116</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 
 

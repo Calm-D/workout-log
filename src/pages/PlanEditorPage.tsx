@@ -21,6 +21,7 @@ interface DraftExercise {
   id: string;
   name: string;
   category?: ExerciseCategory;
+  unilateral?: boolean;
   sets: DraftSet[];
 }
 
@@ -29,6 +30,7 @@ function draftFromPlan(plan: WorkoutPlan): DraftExercise[] {
     id: exercise.id,
     name: exercise.name,
     category: exercise.category,
+    unilateral: exercise.unilateral,
     sets: exercise.sets.map((set) => ({
       weight: set.weightKg === null ? '' : String(set.weightKg),
       reps: String(set.reps),
@@ -183,6 +185,17 @@ export function PlanEditorPage() {
     markDirty();
   };
 
+  const toggleUnilateral = (index: number) => {
+    setExercises((current) =>
+      current.map((exercise, itemIndex) =>
+        itemIndex === index
+          ? { ...exercise, unilateral: !exercise.unilateral }
+          : exercise,
+      ),
+    );
+    markDirty();
+  };
+
   const handleSave = () => {
     const trimmedName = name.trim();
     if (!trimmedName) {
@@ -197,6 +210,7 @@ export function PlanEditorPage() {
       id: string;
       name: string;
       category?: ExerciseCategory;
+      unilateral?: boolean;
       sets: PlanSetTarget[];
     }> = [];
     for (const exercise of exercises) {
@@ -209,6 +223,7 @@ export function PlanEditorPage() {
         id: exercise.id,
         name: exercise.name,
         category: exercise.category,
+        unilateral: exercise.unilateral,
         sets: parsed,
       });
     }
@@ -341,10 +356,15 @@ export function PlanEditorPage() {
               </div>
             </div>
 
+            {exercise.unilateral && (
+              <p className="editor-unilateral-hint">
+                单侧动作：每组先做左侧再做右侧，两侧都完成后才开始组间休息。
+              </p>
+            )}
             <div className="editor-set-head">
               <span>组</span>
-              <span>重量</span>
-              <span>次数</span>
+              <span>{exercise.unilateral ? '重量/侧' : '重量'}</span>
+              <span>{exercise.unilateral ? '次数/侧' : '次数'}</span>
               <span>休息</span>
               <span />
             </div>
@@ -400,6 +420,14 @@ export function PlanEditorPage() {
             </div>
             <div className="editor-exercise__foot">
               <button
+                className={`chip chip--small ${exercise.unilateral ? 'is-active' : ''}`}
+                type="button"
+                aria-pressed={Boolean(exercise.unilateral)}
+                onClick={() => toggleUnilateral(exerciseIndex)}
+              >
+                单侧
+              </button>
+              <button
                 className="text-button"
                 type="button"
                 onClick={() => setBulkIndex(exerciseIndex)}
@@ -449,6 +477,9 @@ export function PlanEditorPage() {
         exerciseName={
           bulkIndex !== null ? exercises[bulkIndex]?.name ?? '' : ''
         }
+        unilateral={
+          bulkIndex !== null ? exercises[bulkIndex]?.unilateral ?? false : false
+        }
         initial={
           bulkIndex !== null
             ? exercises[bulkIndex]?.sets[0] ?? {
@@ -484,6 +515,7 @@ export function PlanEditorPage() {
               id: uid('pex'),
               name: exerciseDef.name,
               category: exerciseDef.category,
+              unilateral: exerciseDef.unilateral ?? false,
               sets: Array.from({ length: 3 }, () => ({
                 weight: '',
                 reps: '10',

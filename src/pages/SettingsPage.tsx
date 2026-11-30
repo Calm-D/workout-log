@@ -15,6 +15,10 @@ import {
   getNotificationPermission,
 } from '../lib/notifications';
 import { formatBytes } from '../lib/format';
+import { normalizeTheme, THEMES } from '../lib/theme';
+import { openNotificationSettings } from '../lib/restNotification';
+
+const AUTHOR_EMAIL = '623848165@qq.com';
 
 function permissionLabel(state: string): string {
   if (state === 'granted') return '已允许';
@@ -26,6 +30,7 @@ function permissionLabel(state: string): string {
 export function SettingsPage() {
   const plans = useAppStore((state) => state.plans);
   const sessions = useAppStore((state) => state.sessions);
+  const cardioSessions = useAppStore((state) => state.cardioSessions);
   const bodyMetrics = useAppStore((state) => state.bodyMetrics);
   const settings = useAppStore((state) => state.settings);
   const updateSettings = useAppStore((state) => state.updateSettings);
@@ -35,15 +40,33 @@ export function SettingsPage() {
   const loadSampleData = useAppStore((state) => state.loadSampleData);
 
   const [permission, setPermission] = useState('prompt');
+  const [themeOpen, setThemeOpen] = useState(false);
   const [importBundle, setImportBundle] = useState<ImportedData | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const [sampleOpen, setSampleOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const currentTheme =
+    THEMES.find((theme) => theme.id === normalizeTheme(settings.theme)) ?? THEMES[0];
+
   useEffect(() => {
     void getNotificationPermission().then(setPermission);
   }, []);
+
+  useEffect(() => {
+    if (!themeOpen) return;
+    const timer = window.setTimeout(() => {
+      const card = document.querySelector<HTMLElement>('.theme-card.is-active');
+      const strip = card?.closest<HTMLElement>('.theme-strip');
+      if (!card || !strip) return;
+      const cardRect = card.getBoundingClientRect();
+      const stripRect = strip.getBoundingClientRect();
+      const delta = cardRect.left - stripRect.left - (stripRect.width - cardRect.width) / 2;
+      strip.scrollBy({ left: delta, behavior: 'smooth' });
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [themeOpen, settings.theme]);
 
   const storageBytes = new Blob([
     localStorage.getItem('workout-log-data-v1') ?? '',
@@ -60,6 +83,7 @@ export function SettingsPage() {
     const bundle = buildExportBundle({
       plans,
       sessions,
+      cardioSessions,
       bodyMetrics,
       customExercises: useAppStore.getState().customExercises,
       settings,
@@ -132,7 +156,7 @@ export function SettingsPage() {
           <h2>训练日志</h2>
           <p>把每次训练都留下来</p>
         </div>
-        <span className="profile-card__version">v1.0.1</span>
+        <span className="profile-card__version">v1.3.2</span>
       </section>
 
       <div className="overview-strip">
@@ -149,6 +173,29 @@ export function SettingsPage() {
           <span>条身体数据</span>
         </div>
       </div>
+
+      <section className="settings-section">
+        <h3>外观</h3>
+        <div className="settings-card">
+          <button className="settings-link" type="button" onClick={() => setThemeOpen(true)}>
+            <span className="settings-link__icon">
+              <Icon name="sparkles" size={18} />
+            </span>
+            <span className="settings-link__text">
+              <strong>外观主题</strong>
+              <small>
+                {currentTheme.name} · {currentTheme.description}
+              </small>
+            </span>
+            <span className="theme-current-swatch" aria-hidden="true">
+              <i style={{ background: currentTheme.background }} />
+              <i style={{ background: currentTheme.accent }} />
+            </span>
+            <Icon name="chevronRight" size={17} />
+          </button>
+        </div>
+        <p className="settings-note">从深色到浅色共 6 套，点开切换，立即生效。</p>
+      </section>
 
       <section className="settings-section">
         <h3>训练</h3>
@@ -216,6 +263,23 @@ export function SettingsPage() {
           </div>
           <div className="settings-row">
             <div className="settings-row__label">
+              <span>锁屏显示通知</span>
+              <small>锁屏看不到提醒时，检查系统「锁屏通知」开关</small>
+            </div>
+            <button
+              className="text-button text-button--accent"
+              type="button"
+              onClick={() => {
+                void openNotificationSettings().catch(() => {
+                  showToast('无法打开系统通知设置，请手动进入设置');
+                });
+              }}
+            >
+              去设置
+            </button>
+          </div>
+          <div className="settings-row">
+            <div className="settings-row__label">
               <span>使用系统通知</span>
               <small>休息结束提醒</small>
             </div>
@@ -252,7 +316,7 @@ export function SettingsPage() {
           </div>
         </div>
         <p className="settings-note">
-          安卓手机如果锁屏提醒不准时，请在系统设置中允许本应用自启动、关闭省电限制。通知声音和震动最终由系统通知渠道控制。
+          锁屏没有提醒时：HyperOS 可进入「设置 → 通知与控制中心 → 训练日志 → 锁屏通知」并选择显示；同时允许自启动、关闭省电限制。通知声音和震动最终由系统通知渠道控制。
         </p>
       </section>
 
@@ -265,7 +329,7 @@ export function SettingsPage() {
             </span>
             <span className="settings-link__text">
               <strong>导出备份</strong>
-              <small>JSON 文件，包含计划、训练和身体数据</small>
+              <small>JSON 文件，包含计划、力量、有氧和身体数据</small>
             </span>
             <Icon name="chevronRight" size={17} />
           </button>
@@ -319,7 +383,7 @@ export function SettingsPage() {
               <span>训练日志</span>
               <small>本地记录，不需要账号，不联网同步</small>
             </div>
-            <span className="settings-version">v1.0.1</span>
+            <span className="settings-version">v1.3.2</span>
           </div>
           <div className="settings-row">
             <div className="settings-row__label">
@@ -327,8 +391,74 @@ export function SettingsPage() {
               <small>数据保存在本机，不联网同步；安装手机版后锁屏提醒更可靠</small>
             </div>
           </div>
+          <div className="settings-contact">
+            <span className="settings-link__icon">
+              <Icon name="mail" size={18} />
+            </span>
+            <div className="settings-row__label">
+              <span>联系作者</span>
+              <small className="settings-contact__email">{AUTHOR_EMAIL}</small>
+            </div>
+          </div>
         </div>
       </section>
+
+      <Sheet
+        open={themeOpen}
+        onClose={() => setThemeOpen(false)}
+        title="外观主题"
+        subtitle="从深色到浅色排列，左右滑动查看，点击立即切换"
+        footer={
+          <button className="btn btn--primary btn--full" type="button" onClick={() => setThemeOpen(false)}>
+            完成
+          </button>
+        }
+      >
+        <div className="theme-strip">
+          {THEMES.map((theme) => {
+            const active = normalizeTheme(settings.theme) === theme.id;
+            return (
+              <button
+                key={theme.id}
+                className={`theme-card ${active ? 'is-active' : ''}`}
+                type="button"
+                aria-pressed={active}
+                onClick={() => updateSettings({ theme: theme.id })}
+              >
+                <span className="theme-card__preview" style={{ background: theme.background }}>
+                  <span className="theme-card__surface" style={{ background: theme.surface }}>
+                    <span
+                      className="theme-card__accent"
+                      style={{
+                        background: theme.secondary
+                          ? `linear-gradient(90deg, ${theme.accent}, ${theme.secondary})`
+                          : theme.accent,
+                      }}
+                    />
+                    <span className="theme-card__bar" style={{ background: theme.text }} />
+                    <span
+                      className="theme-card__bar theme-card__bar--short"
+                      style={{ background: theme.text }}
+                    />
+                  </span>
+                </span>
+                <span className="theme-card__meta">
+                  <strong>{theme.name}</strong>
+                  <small>{theme.description}</small>
+                </span>
+                {active && (
+                  <span className="theme-card__check" aria-hidden="true">
+                    <Icon name="check" size={13} />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <p className="settings-note">
+          当前：{currentTheme.name}。切换后会同步状态栏图标，并保存在本机。
+        </p>
+      </Sheet>
 
       <input
         ref={fileInputRef}

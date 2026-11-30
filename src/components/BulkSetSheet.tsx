@@ -11,6 +11,7 @@ interface BulkSetSheetProps {
   open: boolean;
   onClose: () => void;
   exerciseName: string;
+  unilateral?: boolean;
   initial: BulkSetValues;
   onApply: (values: BulkSetValues) => void;
 }
@@ -19,6 +20,7 @@ export function BulkSetSheet({
   open,
   onClose,
   exerciseName,
+  unilateral,
   initial,
   onApply,
 }: BulkSetSheetProps) {
@@ -60,7 +62,11 @@ export function BulkSetSheet({
       open={open}
       onClose={onClose}
       title={`统一设置 · ${exerciseName}`}
-      subtitle="会覆盖本动作所有组的重量、次数和休息"
+      subtitle={
+        unilateral
+          ? '单侧动作：数值按每侧设置，会覆盖本动作所有组的重量、次数和休息'
+          : '会覆盖本动作所有组的重量、次数和休息'
+      }
       footer={
         <div className="button-row">
           <button className="btn btn--ghost" type="button" onClick={onClose}>
@@ -74,7 +80,7 @@ export function BulkSetSheet({
     >
       <div className="two-fields">
         <label className="field">
-          <span>重量（留空为自重）</span>
+          <span>{unilateral ? '每侧重量（留空为自重）' : '重量（留空为自重）'}</span>
           <div className="input-with-suffix">
             <input
               value={weight}
@@ -87,7 +93,7 @@ export function BulkSetSheet({
           </div>
         </label>
         <label className="field">
-          <span>次数</span>
+          <span>{unilateral ? '每侧次数' : '次数'}</span>
           <div className="input-with-suffix">
             <input
               value={reps}

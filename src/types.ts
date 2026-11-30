@@ -1,10 +1,13 @@
 export type ExerciseCategory = '胸' | '背' | '腿' | '肩' | '手臂' | '核心' | '其他';
 
+export type ThemeId = 'dark' | 'light' | 'midnight' | 'warm' | 'sakura' | 'rosequartz';
+
 export interface ExerciseDef {
   id: string;
   name: string;
   category: ExerciseCategory;
   custom?: boolean;
+  unilateral?: boolean;
 }
 
 export interface PlanSetTarget {
@@ -17,6 +20,7 @@ export interface PlanExercise {
   id: string;
   name: string;
   category?: ExerciseCategory;
+  unilateral?: boolean;
   sets: PlanSetTarget[];
   note?: string;
 }
@@ -43,6 +47,8 @@ export interface SessionSet {
   restSeconds: number;
   actualWeightKg?: number | null;
   actualReps?: number;
+  leftReps?: number;
+  rightReps?: number;
   status: SetStatus;
   completedAt?: number;
   note?: string;
@@ -52,6 +58,7 @@ export interface SessionExercise {
   id: string;
   name: string;
   category?: ExerciseCategory;
+  unilateral?: boolean;
   order: number;
   sets: SessionSet[];
   note?: string;
@@ -68,6 +75,21 @@ export interface WorkoutSession {
   endedAt?: number;
   exercises: SessionExercise[];
   note?: string;
+}
+
+export type CardioType = '跑步' | '快走' | '骑行' | '游泳' | '跳绳' | '爬楼' | '椭圆机' | '其他';
+export type CardioStatus = 'planned' | 'completed';
+
+export interface CardioSession {
+  id: string;
+  date: string;
+  type: CardioType;
+  durationMinutes: number;
+  distanceKm?: number;
+  note?: string;
+  status: CardioStatus;
+  createdAt: number;
+  completedAt?: number;
 }
 
 export interface BodyMetric {
@@ -88,6 +110,7 @@ export interface Settings {
   soundEnabled: boolean;
   vibrationEnabled: boolean;
   notificationsEnabled: boolean;
+  theme?: ThemeId;
 }
 
 export interface RestTimer {
@@ -113,12 +136,15 @@ export interface SetRecordInput {
   status: Exclude<SetStatus, 'pending'>;
   actualWeightKg: number | null;
   actualReps: number;
+  leftReps?: number;
+  rightReps?: number;
   note?: string;
 }
 
 export interface ImportedData {
   plans: WorkoutPlan[];
   sessions: WorkoutSession[];
+  cardioSessions?: CardioSession[];
   bodyMetrics: BodyMetric[];
   customExercises: ExerciseDef[];
   settings?: Partial<Settings>;
@@ -127,6 +153,7 @@ export interface ImportedData {
 export interface AppStore {
   plans: WorkoutPlan[];
   sessions: WorkoutSession[];
+  cardioSessions: CardioSession[];
   bodyMetrics: BodyMetric[];
   settings: Settings;
   customExercises: ExerciseDef[];
@@ -153,11 +180,16 @@ export interface AppStore {
   ) => void;
   addSet: (sessionId: string, exerciseId: string) => void;
   addExerciseToSession: (sessionId: string, exercise: ExerciseDef) => SessionExercise | null;
+  swapSessionExercises: (sessionId: string, firstId: string, secondId: string) => void;
   skipRemainingSets: (sessionId: string, exerciseId: string) => void;
   updateExerciseNote: (sessionId: string, exerciseId: string, note: string) => void;
   updateSessionNote: (sessionId: string, note: string) => void;
   finishSession: (sessionId: string, note?: string) => void;
   deleteSession: (sessionId: string) => void;
+
+  saveCardioSession: (session: CardioSession) => void;
+  toggleCardioSession: (sessionId: string) => void;
+  deleteCardioSession: (sessionId: string) => void;
 
   dismissRestTimer: () => void;
   adjustRestTimer: (deltaSeconds: number) => void;

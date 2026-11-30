@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import type {
   BodyMetric,
+  CardioSession,
   ImportedData,
   WorkoutPlan,
   WorkoutSession,
@@ -21,6 +22,7 @@ export function buildExportBundle(data: ImportedData): ExportBundle {
     exportedAt: new Date().toISOString(),
     plans: data.plans,
     sessions: data.sessions,
+    cardioSessions: data.cardioSessions ?? [],
     bodyMetrics: data.bodyMetrics,
     customExercises: data.customExercises,
     settings: data.settings,
@@ -87,6 +89,16 @@ function validSession(value: unknown): value is WorkoutSession {
   });
 }
 
+function validCardioSession(value: unknown): value is CardioSession {
+  if (!isObject(value)) return false;
+  if (!isString(value.id) || !isString(value.date) || !isString(value.type)) return false;
+  if (!['planned', 'completed'].includes(String(value.status))) return false;
+  if (!isNumber(value.durationMinutes) || value.durationMinutes <= 0) return false;
+  if (value.distanceKm !== undefined && !isNumber(value.distanceKm)) return false;
+  if (value.note !== undefined && !isString(value.note)) return false;
+  return true;
+}
+
 function validBodyMetric(value: unknown): value is BodyMetric {
   if (!isObject(value)) return false;
   if (!isString(value.id) || !isString(value.date)) return false;
@@ -112,6 +124,12 @@ export function parseImportBundle(text: string): ParseResult {
   if (!raw.bodyMetrics.every(validBodyMetric)) {
     return { ok: false, error: '身体数据格式不正确' };
   }
+  if (
+    raw.cardioSessions !== undefined &&
+    (!Array.isArray(raw.cardioSessions) || !raw.cardioSessions.every(validCardioSession))
+  ) {
+    return { ok: false, error: '有氧数据格式不正确' };
+  }
 
   const customExercises = Array.isArray(raw.customExercises)
     ? raw.customExercises.filter(
@@ -128,6 +146,9 @@ export function parseImportBundle(text: string): ParseResult {
     data: {
       plans: raw.plans,
       sessions: raw.sessions,
+      cardioSessions: Array.isArray(raw.cardioSessions)
+        ? (raw.cardioSessions as CardioSession[])
+        : [],
       bodyMetrics: raw.bodyMetrics,
       customExercises: customExercises as ImportedData['customExercises'],
       settings: isObject(raw.settings) ? (raw.settings as ImportedData['settings']) : undefined,
@@ -146,6 +167,7 @@ export function mergeImportedData(current: ImportedData, imported: ImportedData)
   return {
     plans: mergeById(current.plans, imported.plans),
     sessions: mergeById(current.sessions, imported.sessions),
+    cardioSessions: mergeById(current.cardioSessions ?? [], imported.cardioSessions ?? []),
     bodyMetrics: mergeById(current.bodyMetrics, imported.bodyMetrics),
     customExercises: mergeById(current.customExercises, imported.customExercises),
     settings: current.settings,

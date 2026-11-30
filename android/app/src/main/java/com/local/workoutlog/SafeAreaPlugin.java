@@ -1,9 +1,12 @@
 package com.local.workoutlog;
 
 import android.view.View;
+import android.view.Window;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -47,5 +50,28 @@ public class SafeAreaPlugin extends Plugin {
         result.put("top", (double) top / density);
         result.put("bottom", (double) bottom / density);
         call.resolve(result);
+    }
+
+    @PluginMethod
+    public void setSystemBarAppearance(PluginCall call) {
+        if (getActivity() == null) {
+            call.reject("Activity is not available");
+            return;
+        }
+
+        boolean lightIcons = call.getBoolean("lightIcons", true);
+        getActivity().runOnUiThread(() -> {
+            try {
+                Window window = getActivity().getWindow();
+                View decorView = window.getDecorView();
+                WindowInsetsControllerCompat controller =
+                    WindowCompat.getInsetsController(window, decorView);
+                controller.setAppearanceLightStatusBars(!lightIcons);
+                controller.setAppearanceLightNavigationBars(!lightIcons);
+                call.resolve();
+            } catch (Exception error) {
+                call.reject(error.getMessage());
+            }
+        });
     }
 }

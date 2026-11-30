@@ -72,6 +72,7 @@ export function ExercisePage() {
   }
 
   const status = deriveExerciseStatus(exercise);
+  const unilateral = Boolean(exercise.unilateral);
   const handled = handledSetCount(exercise);
   const pendingCount = exercise.sets.filter((set) => set.status === 'pending').length;
   const editingSet = exercise.sets.find((set) => set.id === editingSetId) ?? null;
@@ -127,7 +128,9 @@ export function ExercisePage() {
       </section>
 
       <p className="interaction-hint">
-        点方框快速完成；点这一行的其他位置可改实际次数、标记未完成或写备注。
+        {unilateral
+          ? '单侧动作：先做左侧，再做右侧；两侧都完成后点方框，休息从这时开始。点这一行可修改左右次数和备注。'
+          : '点方框快速完成；点这一行的其他位置可改实际次数、标记未完成或写备注。'}
       </p>
 
       <div className="set-list">
@@ -139,6 +142,12 @@ export function ExercisePage() {
               ? set.targetWeightKg
               : set.actualWeightKg;
           const reps = isPending ? set.targetReps : set.actualReps ?? set.targetReps;
+          const leftReps = isPending
+            ? set.targetReps
+            : set.leftReps ?? set.actualReps ?? set.targetReps;
+          const rightReps = isPending
+            ? set.targetReps
+            : set.rightReps ?? set.actualReps ?? set.targetReps;
           const current = isPending && set.id === firstPendingId;
           return (
             <div
@@ -173,6 +182,17 @@ export function ExercisePage() {
                   <span className="set-values">
                     {set.status === 'skipped' ? (
                       <span className="set-skipped-label">已跳过</span>
+                    ) : unilateral ? (
+                      <>
+                        <strong>{formatWeight(weight)}</strong>
+                        <span className="set-times">×</span>
+                        <span className="set-side-label">左</span>
+                        <strong>{leftReps}</strong>
+                        <span className="set-side-sep">/</span>
+                        <span className="set-side-label">右</span>
+                        <strong>{rightReps}</strong>
+                        <span className="set-unit">次</span>
+                      </>
                     ) : (
                       <>
                         <strong>{formatWeight(weight)}</strong>

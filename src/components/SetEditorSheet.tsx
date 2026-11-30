@@ -25,7 +25,10 @@ export function SetEditorSheet({
   const [status, setStatus] = useState<SetStatus>('done');
   const [weight, setWeight] = useState('');
   const [reps, setReps] = useState('');
+  const [leftReps, setLeftReps] = useState('');
+  const [rightReps, setRightReps] = useState('');
   const [note, setNote] = useState('');
+  const unilateral = Boolean(exercise.unilateral);
 
   useEffect(() => {
     if (!open || !set) return;
@@ -34,6 +37,12 @@ export function SetEditorSheet({
       set.actualWeightKg === undefined ? set.targetWeightKg : set.actualWeightKg;
     setWeight(effectiveWeight === null ? '' : String(effectiveWeight));
     setReps(String(set.actualReps ?? set.targetReps));
+    setLeftReps(
+      String(set.leftReps ?? set.actualReps ?? set.targetReps),
+    );
+    setRightReps(
+      String(set.rightReps ?? set.actualReps ?? set.targetReps),
+    );
     setNote(set.note ?? '');
   }, [open, set]);
 
@@ -50,12 +59,28 @@ export function SetEditorSheet({
   const save = () => {
     const parsedWeight = weight.trim() === '' ? null : Number(weight);
     const parsedReps = Number(reps);
+    const parsedLeft = Number(leftReps);
+    const parsedRight = Number(rightReps);
     if (parsedWeight !== null && (!Number.isFinite(parsedWeight) || parsedWeight < 0)) return;
-    if (status !== 'skipped' && (!Number.isFinite(parsedReps) || parsedReps < 0)) return;
+    if (status !== 'skipped') {
+      if (unilateral) {
+        if (!Number.isFinite(parsedLeft) || parsedLeft < 0) return;
+        if (!Number.isFinite(parsedRight) || parsedRight < 0) return;
+      } else if (!Number.isFinite(parsedReps) || parsedReps < 0) {
+        return;
+      }
+    }
     onSave({
       status: status === 'pending' ? 'done' : status,
       actualWeightKg: status === 'skipped' ? null : parsedWeight,
-      actualReps: status === 'skipped' ? 0 : Math.round(parsedReps),
+      actualReps:
+        status === 'skipped'
+          ? 0
+          : unilateral
+            ? Math.max(Math.round(parsedLeft), Math.round(parsedRight))
+            : Math.round(parsedReps),
+      leftReps: unilateral && status !== 'skipped' ? Math.round(parsedLeft) : undefined,
+      rightReps: unilateral && status !== 'skipped' ? Math.round(parsedRight) : undefined,
       note,
     });
     onClose();
@@ -65,8 +90,10 @@ export function SetEditorSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title={`${exercise.name} · 记录本组`}
-      subtitle={`目标 ${formatWeight(set.targetWeightKg)} × ${set.targetReps}次`}
+      title={`${exercise.name} · 记录本组${unilateral ? '（左+右）' : ''}`}
+      subtitle={`目标${unilateral ? '（每侧）' : ''} ${formatWeight(set.targetWeightKg)} × ${
+        set.targetReps
+      }次`}
       footer={
         readOnly ? (
           <button className="btn btn--ghost btn--full" type="button" onClick={onClose}>
@@ -112,34 +139,83 @@ export function SetEditorSheet({
       </div>
 
       {status !== 'skipped' && (
-        <div className="two-fields">
-          <label className="field">
-            <span>实际重量</span>
-            <div className="input-with-suffix">
-              <input
-                value={weight}
-                onChange={(event) => setWeight(event.target.value)}
-                inputMode="decimal"
-                placeholder="自重"
-                disabled={readOnly}
-              />
-              <span>kg</span>
+        <>
+          {unilateral ? (
+            <>
+              <label className="field">
+                <span>实际重量（每侧）</span>
+                <div className="input-with-suffix">
+                  <input
+                    value={weight}
+                    onChange={(event) => setWeight(event.target.value)}
+                    inputMode="decimal"
+                    placeholder="自重"
+                    disabled={readOnly}
+                  />
+                  <span>kg</span>
+                </div>
+              </label>
+              <div className="two-fields">
+                <label className="field">
+                  <span>左侧次数</span>
+                  <div className="input-with-suffix">
+                    <input
+                      value={leftReps}
+                      onChange={(event) => setLeftReps(event.target.value)}
+                      inputMode="numeric"
+                      placeholder={String(set.targetReps)}
+                      disabled={readOnly}
+                    />
+                    <span>次</span>
+                  </div>
+                </label>
+                <label className="field">
+                  <span>右侧次数</span>
+                  <div className="input-with-suffix">
+                    <input
+                      value={rightReps}
+                      onChange={(event) => setRightReps(event.target.value)}
+                      inputMode="numeric"
+                      placeholder={String(set.targetReps)}
+                      disabled={readOnly}
+                    />
+                    <span>次</span>
+                  </div>
+                </label>
+              </div>
+              <p className="form-hint">两侧都完成后才开始组间休息；只完成一侧可标记为未完成。</p>
+            </>
+          ) : (
+            <div className="two-fields">
+              <label className="field">
+                <span>实际重量</span>
+                <div className="input-with-suffix">
+                  <input
+                    value={weight}
+                    onChange={(event) => setWeight(event.target.value)}
+                    inputMode="decimal"
+                    placeholder="自重"
+                    disabled={readOnly}
+                  />
+                  <span>kg</span>
+                </div>
+              </label>
+              <label className="field">
+                <span>实际次数</span>
+                <div className="input-with-suffix">
+                  <input
+                    value={reps}
+                    onChange={(event) => setReps(event.target.value)}
+                    inputMode="numeric"
+                    placeholder={String(set.targetReps)}
+                    disabled={readOnly}
+                  />
+                  <span>次</span>
+                </div>
+              </label>
             </div>
-          </label>
-          <label className="field">
-            <span>实际次数</span>
-            <div className="input-with-suffix">
-              <input
-                value={reps}
-                onChange={(event) => setReps(event.target.value)}
-                inputMode="numeric"
-                placeholder={String(set.targetReps)}
-                disabled={readOnly}
-              />
-              <span>次</span>
-            </div>
-          </label>
-        </div>
+          )}
+        </>
       )}
 
       {status === 'skipped' && (

@@ -13,9 +13,11 @@ import type {
 } from '../types';
 import { uid, notificationId } from './id';
 import { sessionFromPlan, nextActionLabel } from './plan';
+import { isUnilateralExerciseName } from './exercises';
 import { mergeImportedData } from './exportImport';
 import { createSampleData } from './seed';
 import { primeAudio, cancelRestNotification, scheduleRestNotification } from './notifications';
+import { showRestCountdown, cancelRestCountdown } from './restNotification';
 
 const DEFAULT_SETTINGS: Settings = {
   defaultRestSeconds: 90,
@@ -23,6 +25,7 @@ const DEFAULT_SETTINGS: Settings = {
   soundEnabled: true,
   vibrationEnabled: true,
   notificationsEnabled: true,
+  theme: 'dark',
 };
 
 function updateSessionInList(
@@ -61,6 +64,7 @@ function cancelCurrentRest(get: () => AppStore, set: (partial: Partial<AppStore>
   const timer = get().restTimer;
   if (!timer) return;
   void cancelRestNotification(timer.notificationId);
+  cancelRestCountdown(timer.notificationId);
   set({ restTimer: null });
 }
 
@@ -95,6 +99,9 @@ export const useAppStore = create<AppStore>()(
         primeAudio();
         void (async () => {
           const scheduled = await scheduleRestNotification(timer, settings, false);
+          if (scheduled) {
+            showRestCountdown(timer);
+          }
           set((state) =>
             state.restTimer?.id === timer.id
               ? { restTimer: { ...state.restTimer, notificationScheduled: scheduled } }
@@ -106,6 +113,7 @@ export const useAppStore = create<AppStore>()(
       return {
         plans: [],
         sessions: [],
+        cardioSessions: [],
         bodyMetrics: [],
         settings: DEFAULT_SETTINGS,
         customExercises: [],
@@ -163,15 +171,28 @@ export const useAppStore = create<AppStore>()(
 
         addCustomExercise: (name, category) => {
           const trimmed = name.trim();
+          const inferredUnilateral = isUnilateralExerciseName(trimmed);
           const existing = [...get().customExercises].find(
             (item) => item.name.toLowerCase() === trimmed.toLowerCase(),
           );
-          if (existing) return existing;
+          if (existing) {
+            if (!existing.unilateral && inferredUnilateral) {
+              const updated = { ...existing, unilateral: true };
+              set((state) => ({
+                customExercises: state.customExercises.map((item) =>
+                  item.id === existing.id ? updated : item,
+                ),
+              }));
+              return updated;
+            }
+            return existing;
+          }
           const exercise: ExerciseDef = {
             id: uid('exercise'),
             name: trimmed,
             category,
             custom: true,
+            unilateral: inferredUnilateral || undefined,
           };
           set((state) => ({ customExercises: [...state.customExercises, exercise] }));
           return exercise;
@@ -278,6 +299,8 @@ export const useAppStore = create<AppStore>()(
             status: 'done',
             actualWeightKg: set.targetWeightKg,
             actualReps: set.targetReps,
+            leftReps: exercise.unilateral ? set.targetReps : undefined,
+            rightReps: exercise.unilateral ? set.targetReps : undefined,
             completedAt: now,
           }));
           set((state) => ({
@@ -299,6 +322,8 @@ export const useAppStore = create<AppStore>()(
             status: data.status,
             actualWeightKg: data.actualWeightKg,
             actualReps: data.actualReps,
+            leftReps: exercise.unilateral ? data.leftReps : undefined,
+            rightReps: exercise.unilateral ? data.rightReps : undefined,
             completedAt: now,
             note: trimNote(data.note),
           }));
@@ -311,6 +336,7 @@ export const useAppStore = create<AppStore>()(
             const timer = get().restTimer;
             if (timer && timer.setId === setId) {
               void cancelRestNotification(timer.notificationId);
+              cancelRestCountdown(timer.notificationId);
               set({ restTimer: null });
             }
           }
@@ -350,6 +376,7 @@ export const useAppStore = create<AppStore>()(
             id: uid('ex'),
             name: exerciseDef.name,
             category: exerciseDef.category,
+            unilateral: exerciseDef.unilateral,
             order: session.exercises.length,
             sets: Array.from({ length: 3 }, () => ({
               id: uid('set'),
@@ -366,6 +393,24 @@ export const useAppStore = create<AppStore>()(
             })),
           }));
           return exercise;
+        },
+
+        swapSessionExercises: (sessionId, firstId, secondId) => {
+          if (firstId === secondId) return;
+          const session = get().sessions.find((item) => item.id === sessionId);
+          if (!session || session.status !== 'active') return;
+          const ordered = [...session.exercises].sort((a, b) => a.order - b.order);
+          const firstIndex = ordered.findIndex((exercise) => exercise.id === firstId);
+          const secondIndex = ordered.findIndex((exercise) => exercise.id === secondId);
+          if (firstIndex < 0 || secondIndex < 0) return;
+          [ordered[firstIndex], ordered[secondIndex]] = [ordered[secondIndex], ordered[firstIndex]];
+          set((state) => ({
+            sessions: updateSessionInList(state.sessions, sessionId, (item) => ({
+              ...item,
+              exercises: ordered.map((exercise, index) => ({ ...exercise, order: index })),
+            })),
+          }));
+          get().showToast('动作顺序已交换');
         },
 
         skipRemainingSets: (sessionId, exerciseId) => {
@@ -390,6 +435,7 @@ export const useAppStore = create<AppStore>()(
           const timer = get().restTimer;
           if (timer && timer.exerciseId === exerciseId) {
             void cancelRestNotification(timer.notificationId);
+            cancelRestCountdown(timer.notificationId);
             set({ restTimer: null });
           }
         },
@@ -446,12 +492,45 @@ export const useAppStore = create<AppStore>()(
           const timer = get().restTimer;
           if (timer && timer.sessionId === sessionId) {
             void cancelRestNotification(timer.notificationId);
+            cancelRestCountdown(timer.notificationId);
           }
           set((state) => ({
             sessions: state.sessions.filter((session) => session.id !== sessionId),
             restTimer: timer?.sessionId === sessionId ? null : state.restTimer,
           }));
           get().showToast('训练记录已删除');
+        },
+
+        saveCardioSession: (session) => {
+          set((state) => {
+            const exists = state.cardioSessions.some((item) => item.id === session.id);
+            return {
+              cardioSessions: exists
+                ? state.cardioSessions.map((item) => (item.id === session.id ? session : item))
+                : [session, ...state.cardioSessions],
+            };
+          });
+          get().showToast('有氧已保存');
+        },
+
+        toggleCardioSession: (sessionId) => {
+          const now = Date.now();
+          set((state) => ({
+            cardioSessions: state.cardioSessions.map((item) =>
+              item.id === sessionId
+                ? item.status === 'completed'
+                  ? { ...item, status: 'planned', completedAt: undefined }
+                  : { ...item, status: 'completed', completedAt: now }
+                : item,
+            ),
+          }));
+        },
+
+        deleteCardioSession: (sessionId) => {
+          set((state) => ({
+            cardioSessions: state.cardioSessions.filter((item) => item.id !== sessionId),
+          }));
+          get().showToast('有氧记录已删除');
         },
 
         dismissRestTimer: () => {
@@ -462,6 +541,7 @@ export const useAppStore = create<AppStore>()(
           const timer = get().restTimer;
           if (!timer) return;
           void cancelRestNotification(timer.notificationId);
+          cancelRestCountdown(timer.notificationId);
           const totalSeconds = Math.max(5, timer.totalSeconds + deltaSeconds);
           const endsAt = Math.max(Date.now() + 1000, timer.endsAt + deltaSeconds * 1000);
           const nextTimer: RestTimer = {
@@ -479,6 +559,9 @@ export const useAppStore = create<AppStore>()(
               get().settings,
               false,
             );
+            if (scheduled) {
+              showRestCountdown(nextTimer);
+            }
             set((state) =>
               state.restTimer?.id === nextTimer.id
                 ? { restTimer: { ...state.restTimer, notificationScheduled: scheduled } }
@@ -500,6 +583,7 @@ export const useAppStore = create<AppStore>()(
           set({
             plans: [],
             sessions: [],
+            cardioSessions: [],
             bodyMetrics: [],
             customExercises: [],
             settings: DEFAULT_SETTINGS,
@@ -514,6 +598,7 @@ export const useAppStore = create<AppStore>()(
             set({
               plans: data.plans,
               sessions: data.sessions,
+              cardioSessions: data.cardioSessions ?? [],
               bodyMetrics: data.bodyMetrics,
               customExercises: data.customExercises,
               settings: { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) },
@@ -523,6 +608,7 @@ export const useAppStore = create<AppStore>()(
             const current: ImportedData = {
               plans: get().plans,
               sessions: get().sessions,
+              cardioSessions: get().cardioSessions,
               bodyMetrics: get().bodyMetrics,
               customExercises: get().customExercises,
               settings: get().settings,
@@ -531,6 +617,7 @@ export const useAppStore = create<AppStore>()(
             set({
               plans: merged.plans,
               sessions: merged.sessions,
+              cardioSessions: merged.cardioSessions ?? [],
               bodyMetrics: merged.bodyMetrics,
               customExercises: merged.customExercises,
               restTimer: null,
@@ -544,6 +631,7 @@ export const useAppStore = create<AppStore>()(
           const current: ImportedData = {
             plans: get().plans,
             sessions: get().sessions,
+            cardioSessions: get().cardioSessions,
             bodyMetrics: get().bodyMetrics,
             customExercises: get().customExercises,
             settings: get().settings,
@@ -552,6 +640,7 @@ export const useAppStore = create<AppStore>()(
           set({
             plans: merged.plans,
             sessions: merged.sessions,
+            cardioSessions: merged.cardioSessions ?? [],
             bodyMetrics: merged.bodyMetrics,
           });
           get().showToast('示例数据已载入');
@@ -564,6 +653,7 @@ export const useAppStore = create<AppStore>()(
       partialize: (state) => ({
         plans: state.plans,
         sessions: state.sessions,
+        cardioSessions: state.cardioSessions,
         bodyMetrics: state.bodyMetrics,
         settings: state.settings,
         customExercises: state.customExercises,

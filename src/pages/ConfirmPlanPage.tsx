@@ -26,6 +26,7 @@ interface DraftExercise {
   id: string;
   name: string;
   category?: ExerciseCategory;
+  unilateral?: boolean;
   note?: string;
   sets: DraftSet[];
 }
@@ -35,6 +36,7 @@ function draftFromPlan(plan: WorkoutPlan): DraftExercise[] {
     id: exercise.id,
     name: exercise.name,
     category: exercise.category,
+    unilateral: exercise.unilateral,
     note: exercise.note,
     sets: exercise.sets.map((set) => ({
       weight: set.weightKg === null ? '' : String(set.weightKg),
@@ -51,6 +53,7 @@ function draftFromSession(session: {
     id: exercise.id,
     name: exercise.name,
     category: exercise.category,
+    unilateral: exercise.unilateral,
     note: exercise.note,
     sets: exercise.sets.map((set) => ({
       weight: set.targetWeightKg === null ? '' : String(set.targetWeightKg),
@@ -65,6 +68,7 @@ interface ParsedDraft {
     id: string;
     name: string;
     category?: ExerciseCategory;
+    unilateral?: boolean;
     note?: string;
     targets: PlanSetTarget[];
   }>;
@@ -101,6 +105,7 @@ function parseDrafts(drafts: DraftExercise[]): { ok: true; data: ParsedDraft } |
       id: exercise.id,
       name: exercise.name,
       category: exercise.category,
+      unilateral: exercise.unilateral,
       note: exercise.note,
       targets,
     });
@@ -259,6 +264,7 @@ export function ConfirmPlanPage() {
             id: exercise.id,
             name: exercise.name,
             category: exercise.category,
+            unilateral: exercise.unilateral,
             order: index,
             note: exercise.note,
             sets: exercise.targets.map((target) => ({
@@ -288,6 +294,7 @@ export function ConfirmPlanPage() {
           id: exercise.id,
           name: exercise.name,
           category: exercise.category,
+          unilateral: exercise.unilateral,
           note: exercise.note,
           sets: exercise.targets,
         })),
@@ -353,6 +360,7 @@ export function ConfirmPlanPage() {
                 <div className="confirm-exercise__title">
                   <h3>{exercise.name}</h3>
                   {exercise.category && <span className="tag">{exercise.category}</span>}
+                  {exercise.unilateral && <span className="tag tag--accent">单侧</span>}
                 </div>
                 <label className="rest-field">
                   <Icon name="timer" size={14} />
@@ -367,6 +375,11 @@ export function ConfirmPlanPage() {
               </div>
               {rests.size > 1 && (
                 <p className="form-hint">各组的休息时间原本不同，修改后会统一应用到本动作。</p>
+              )}
+              {exercise.unilateral && (
+                <p className="confirm-unilateral-hint">
+                  单侧动作：重量和次数按每侧设置，每组先左后右，两侧都完成才开始组间休息。
+                </p>
               )}
               <div className="draft-sets">
                 {exercise.sets.map((set, setIndex) => (
@@ -438,6 +451,7 @@ export function ConfirmPlanPage() {
         open={bulkIndex !== null}
         onClose={() => setBulkIndex(null)}
         exerciseName={bulkIndex !== null ? draft[bulkIndex]?.name ?? '' : ''}
+        unilateral={bulkIndex !== null ? draft[bulkIndex]?.unilateral ?? false : false}
         initial={
           bulkIndex !== null
             ? draft[bulkIndex]?.sets[0] ?? {

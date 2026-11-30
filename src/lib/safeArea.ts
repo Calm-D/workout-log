@@ -2,9 +2,17 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 
 interface SafeAreaPlugin {
   getInsets(): Promise<{ top: number; bottom: number }>;
+  setSystemBarAppearance(options: { lightIcons: boolean }): Promise<void>;
 }
 
 const SafeArea = registerPlugin<SafeAreaPlugin>('SafeArea');
+
+export async function setSystemBarAppearance(options: {
+  lightIcons: boolean;
+}): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  await SafeArea.setSystemBarAppearance(options);
+}
 
 export async function applySafeArea(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;

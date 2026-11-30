@@ -10,7 +10,6 @@ import {
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
-import { StatusBar, Style } from '@capacitor/status-bar';
 import { CalendarPage } from './pages/CalendarPage';
 import { DayPage } from './pages/DayPage';
 import { PickPlanPage } from './pages/PickPlanPage';
@@ -26,7 +25,9 @@ import { FloatingBars } from './components/FloatingBars';
 import { Toast } from './components/Toast';
 import { useAppStore } from './lib/store';
 import { initNotifications, scheduleRestNotification } from './lib/notifications';
+import { showRestCountdown } from './lib/restNotification';
 import { applySafeArea } from './lib/safeArea';
+import { applyTheme } from './lib/theme';
 
 const TAB_PATHS = new Set(['/', '/plans', '/trends', '/settings']);
 
@@ -42,6 +43,7 @@ function AppShell() {
   );
   const isWorkoutRoute = location.pathname.startsWith('/session/');
   const hasFloating = hasRestTimer || (hasActiveSession && !isWorkoutRoute);
+  const theme = useAppStore((state) => state.settings.theme);
 
   useEffect(() => {
     const container = scrollRef.current;
@@ -49,24 +51,51 @@ function AppShell() {
   }, [location.pathname]);
 
   useEffect(() => {
-    void initNotifications();
-    const state = useAppStore.getState();
-    if (state.restTimer && state.restTimer.endsAt > Date.now()) {
-      void scheduleRestNotification(state.restTimer, state.settings, false);
+    applyTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    const sync = () => applyTheme(useAppStore.getState().settings.theme);
+    const onVisible = () => {
+      if (!document.hidden) sync();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', sync);
+
+    let removeNativeListener: (() => void) | undefined;
+    if (Capacitor.isNativePlatform()) {
+      void NativeApp.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) sync();
+      })
+        .then((listener) => {
+          removeNativeListener = () => {
+            void listener.remove();
+          };
+        })
+        .catch(() => {
+          // Web 环境没有原生 appStateChange
+        });
     }
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', sync);
+      removeNativeListener?.();
+    };
   }, []);
 
   useEffect(() => {
-    if (!isNative) return;
-    void (async () => {
-      try {
-        await StatusBar.setBackgroundColor({ color: '#0e1116' });
-        await StatusBar.setStyle({ style: Style.Light });
-      } catch {
-        // 状态栏设置失败时使用系统默认表现
-      }
-    })();
-  }, [isNative]);
+    void initNotifications();
+    const state = useAppStore.getState();
+    const timer = state.restTimer;
+    if (timer && timer.endsAt > Date.now()) {
+      void scheduleRestNotification(timer, state.settings, false).then((scheduled) => {
+        if (scheduled) {
+          showRestCountdown(timer);
+        }
+      });
+    }
+  }, []);
 
   useEffect(() => {
     if (!isNative) return;
